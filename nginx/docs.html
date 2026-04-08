@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MeshCore Docs</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <style>
+    [data-theme="dark"] {
+      --bg:         #0d1117;
+      --surface:    #161b22;
+      --surface2:   #1c2128;
+      --border:     #30363d;
+      --text:       #e6edf3;
+      --text-muted: #8b949e;
+      --navbar-bg:  #161b22;
+      --code-bg:    #1c2128;
+      --tag-bg:     #21262d;
+    }
+    [data-theme="light"] {
+      --bg:         #f0f2f5;
+      --surface:    #ffffff;
+      --surface2:   #f6f8fa;
+      --border:     #dee2e6;
+      --text:       #212529;
+      --text-muted: #6c757d;
+      --navbar-bg:  #1a1f2e;
+      --code-bg:    #f6f8fa;
+      --tag-bg:     #e9ecef;
+    }
+
+    body         { background: var(--bg); color: var(--text); min-height: 100vh; transition: background .2s, color .2s; }
+    .navbar      { background: var(--navbar-bg) !important; border-bottom: 1px solid var(--border); }
+    .navbar .navbar-brand,
+    .navbar a,
+    .navbar #theme-toggle { color: #e6edf3 !important; }
+
+    /* Sidebar */
+    .docs-sidebar {
+      position: sticky;
+      top: 57px;
+      height: calc(100vh - 57px);
+      overflow-y: auto;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 1.5rem 0;
+    }
+    .docs-sidebar .nav-link {
+      color: var(--text-muted);
+      font-size: .875rem;
+      padding: .3rem 1.25rem;
+      border-left: 3px solid transparent;
+      border-radius: 0;
+    }
+    .docs-sidebar .nav-link:hover  { color: var(--text); background: var(--surface2); }
+    .docs-sidebar .nav-link.active { color: #388bfd; border-left-color: #388bfd; background: var(--surface2); }
+    .docs-sidebar .nav-section     { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em;
+                                     color: var(--text-muted); padding: 1rem 1.25rem .3rem; font-weight: 600; }
+    .docs-sidebar .nav-link.sub    { padding-left: 2rem; font-size: .82rem; }
+
+    /* Content */
+    .docs-content { padding: 2rem 2.5rem; max-width: 860px; }
+    .docs-content h2 { font-size: 1.5rem; font-weight: 700; margin-top: 2.5rem; margin-bottom: .75rem;
+                       padding-bottom: .5rem; border-bottom: 1px solid var(--border); }
+    .docs-content h3 { font-size: 1.1rem; font-weight: 600; margin-top: 1.75rem; margin-bottom: .5rem; }
+    .docs-content h4 { font-size: .95rem; font-weight: 600; margin-top: 1.25rem; color: var(--text-muted); }
+    .docs-content p, .docs-content li { line-height: 1.7; }
+    code { background: var(--code-bg); border: 1px solid var(--border); border-radius: 4px;
+           padding: .1em .4em; font-size: .875em; color: #79c0ff; }
+    pre  { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+           padding: 1rem 1.25rem; overflow-x: auto; }
+    pre code { background: none; border: none; padding: 0; font-size: .85rem; color: var(--text); }
+
+    /* Config table */
+    .config-table { width: 100%; border-collapse: collapse; font-size: .875rem; margin: .75rem 0 1.5rem; }
+    .config-table th { background: var(--surface2); padding: .6rem .75rem; text-align: left;
+                       border: 1px solid var(--border); font-weight: 600; font-size: .78rem;
+                       text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+    .config-table td { padding: .6rem .75rem; border: 1px solid var(--border); vertical-align: top; }
+    .config-table tr:hover td { background: var(--surface2); }
+    .config-table td:first-child code { color: #d2a8ff; }
+
+    /* Callout boxes */
+    .callout { border-radius: 8px; padding: .9rem 1.1rem; margin: 1rem 0;
+               border-left: 4px solid; font-size: .9rem; }
+    .callout-tip   { background: rgba(56,139,253,.1); border-color: #388bfd; }
+    .callout-warn  { background: rgba(210,153,34,.12); border-color: #d29922; }
+    .callout-info  { background: rgba(31,111,235,.1);  border-color: #1f6feb; }
+
+    /* Service badge */
+    .service-port { font-size: .72rem; padding: .2em .55em; border-radius: 20px;
+                    background: var(--tag-bg); border: 1px solid var(--border); font-family: monospace; }
+
+    #theme-toggle { font-size: 1.1rem; background: none; border: none; color: #e6edf3 !important;
+                    cursor: pointer; padding: .25rem .5rem; border-radius: 6px; }
+    #theme-toggle:hover { background: rgba(255,255,255,.1); }
+    .text-muted { color: var(--text-muted) !important; }
+  </style>
+</head>
+<body>
+
+<!-- ── Navbar ──────────────────────────────────────────────────────────────── -->
+<nav class="navbar navbar-dark sticky-top shadow-sm">
+  <div class="container-fluid">
+    <div class="d-flex align-items-center gap-3">
+      <a class="navbar-brand fw-bold text-decoration-none" href="/">
+        <i class="bi bi-broadcast me-2 text-success"></i>MeshCore Dashboard
+      </a>
+      <span class="text-muted" style="opacity:.4">|</span>
+      <span style="color:#e6edf3;font-size:.9rem"><i class="bi bi-book me-1"></i>Documentation</span>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <a href="/" class="btn btn-sm btn-outline-light">
+        <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+      </a>
+      <button id="theme-toggle" title="Toggle light/dark mode" onclick="toggleTheme()">
+        <i class="bi bi-moon-stars-fill"></i>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<!-- ── Layout ──────────────────────────────────────────────────────────────── -->
+<div class="d-flex" style="min-height:calc(100vh - 57px)">
+
+  <!-- Sidebar -->
+  <nav class="docs-sidebar d-none d-lg-block" style="width:240px;flex-shrink:0">
+    <div class="nav-section">Overview</div>
+    <a class="nav-link" href="#what-is-this">What Is This?</a>
+    <a class="nav-link" href="#architecture">Architecture</a>
+    <a class="nav-link" href="#quick-start">Quick Start</a>
+
+    <div class="nav-section">Services</div>
+    <a class="nav-link" href="#dashboard">Dashboard</a>
+    <a class="nav-link sub" href="#bot-viewer">Bot Web Viewer</a>
+    <a class="nav-link sub" href="#remoteterm">RemoteTerm</a>
+    <a class="nav-link sub" href="#config-editor">Config Editor</a>
+    <a class="nav-link sub" href="#serial-bridge">Serial Bridge</a>
+
+    <div class="nav-section">Configuration</div>
+    <a class="nav-link" href="#config-overview">Config Overview</a>
+    <a class="nav-link sub" href="#cfg-connection">Connection</a>
+    <a class="nav-link sub" href="#cfg-bot">Bot Behavior</a>
+    <a class="nav-link sub" href="#cfg-channels">Channels</a>
+    <a class="nav-link sub" href="#cfg-banned">Banned Users</a>
+    <a class="nav-link sub" href="#cfg-localization">Localization</a>
+    <a class="nav-link sub" href="#cfg-admin">Admin Access</a>
+    <a class="nav-link sub" href="#cfg-purge">Companion Purge</a>
+
+    <div class="nav-section">Reference</div>
+    <a class="nav-link" href="#commands">Bot Commands</a>
+    <a class="nav-link" href="#troubleshooting">Troubleshooting</a>
+  </nav>
+
+  <!-- Main content -->
+  <main class="docs-content flex-grow-1">
+
+    <!-- ── What Is This ──────────────────────────────────────────────────── -->
+    <h2 id="what-is-this">What Is This?</h2>
+    <p>
+      This is a self-hosted Docker stack that brings together everything you need to run a
+      <strong>MeshCore bot</strong> on your local network — with a friendly web interface for
+      monitoring, control, and configuration. No command-line experience required after the initial setup.
+    </p>
+    <p>The stack consists of five services that work together:</p>
+    <ul>
+      <li><strong>Serial Bridge</strong> — shares your USB radio with all other services simultaneously</li>
+      <li><strong>MeshCore Bot</strong> — listens on the mesh, responds to commands, and logs all activity</li>
+      <li><strong>Bot Web Viewer</strong> — live dashboard showing contacts, mesh graph, stats, and more</li>
+      <li><strong>RemoteTerm</strong> — interactive terminal for sending commands directly to the radio</li>
+      <li><strong>Config Editor</strong> — point-and-click interface for all bot settings (no INI file editing)</li>
+    </ul>
+
+    <!-- ── Architecture ─────────────────────────────────────────────────── -->
+    <h2 id="architecture">Architecture</h2>
+    <p>All services run as Docker containers on the same host and communicate over an internal Docker network:</p>
+    <pre><code>Your MeshCore Radio (USB)
+         │
+   [serial-bridge]  — owns the USB port, broadcasts to TCP :5000
+         │                    │
+  [meshcore-bot]       [remoteterm]
+   :8080 web UI         :8000 web UI
+         │
+  [config-editor]
+   :8090 web UI
+
+  [nginx dashboard]  :80  — landing page + API proxy for dashboard widgets</code></pre>
+
+    <div class="callout callout-info">
+      <i class="bi bi-info-circle me-2"></i>
+      The serial bridge is the key to running multiple services with a single USB radio.
+      It opens the port once and streams data to any number of TCP clients simultaneously.
+    </div>
+
+    <!-- ── Quick Start ───────────────────────────────────────────────────── -->
+    <h2 id="quick-start">Quick Start</h2>
+    <ol>
+      <li>Plug your MeshCore radio into a USB port on the host machine.</li>
+      <li>Make sure <code>/dev/ttyUSB0</code> (or your device path) is visible: <code>ls /dev/ttyUSB*</code></li>
+      <li>Clone or copy this project to your server.</li>
+      <li>Open the <strong>Config Editor</strong> at <code>http://&lt;your-ip&gt;:8090</code> and fill in at minimum:
+        <ul>
+          <li>Your <strong>Bot Name</strong></li>
+          <li>Your <strong>Timezone</strong> (e.g. <code>America/Chicago</code>)</li>
+          <li>Your <strong>Latitude &amp; Longitude</strong> (for weather and location features)</li>
+          <li>The <strong>Channels</strong> you want to monitor</li>
+        </ul>
+      </li>
+      <li>Click <strong>Save Config</strong> then <strong>Restart Bot</strong>.</li>
+      <li>Check the Bot Web Viewer at <code>:8080</code> — the uptime counter should be running.</li>
+    </ol>
+
+    <!-- ── Services ─────────────────────────────────────────────────────── -->
+    <h2 id="dashboard">Dashboard <span class="service-port">:80</span></h2>
+    <p>
+      The page you're reading right now. It provides a single entry point to the whole stack — live
+      stats pulled from the bot, quick links to all three service UIs, and this documentation.
+      Stats refresh automatically every 30 seconds.
+    </p>
+    <p>Use the <strong>moon/sun icon</strong> in the top-right to switch between dark and light mode.
+    Your preference is saved in the browser.</p>
+
+    <h3 id="bot-viewer">Bot Web Viewer <span class="service-port">:8080</span></h3>
+    <p>
+      The main monitoring interface for the MeshCore bot. Key tabs:
+    </p>
+    <ul>
+      <li><strong>Dashboard</strong> — real-time uptime, component health, and recent activity</li>
+      <li><strong>Contacts</strong> — every node the bot has heard, with signal strength, hops, and location</li>
+      <li><strong>Realtime</strong> — live stream of incoming mesh packets</li>
+      <li><strong>Mesh Graph</strong> — visual map of how nodes are connected</li>
+      <li><strong>Stats</strong> — 24h/7d/30d activity charts and top users</li>
+      <li><strong>Radio</strong> — device info and channel list</li>
+    </ul>
+    <div class="callout callout-tip">
+      <i class="bi bi-lightbulb me-2"></i>
+      The <strong>uptime counter</strong> on the dashboard shows "Bot Down?" if the bot lost its radio
+      connection. Check the serial bridge logs first: <code>docker logs serial-bridge</code>
+    </div>
+
+    <h3 id="remoteterm">RemoteTerm <span class="service-port">:8000</span></h3>
+    <p>
+      A full-featured interactive terminal for MeshCore, built by
+      <a href="https://github.com/jkingsman/Remote-Terminal-for-MeshCore" target="_blank">jkingsman</a>.
+      Use it to:
+    </p>
+    <ul>
+      <li>Send and receive direct messages</li>
+      <li>Browse channel messages in real time</li>
+      <li>Inspect raw packet data</li>
+      <li>Manage contacts and channels on the device</li>
+      <li>Run radio CLI commands interactively</li>
+    </ul>
+    <div class="callout callout-warn">
+      <i class="bi bi-exclamation-triangle me-2"></i>
+      Both the bot and RemoteTerm share the radio via the serial bridge. If you send a command
+      in RemoteTerm while the bot is also responding to something, the bytes are serialised through
+      a queue — so there's no corruption, but brief timing overlaps are possible on very busy networks.
+    </div>
+
+    <h3 id="config-editor">Config Editor <span class="service-port">:8090</span></h3>
+    <p>
+      A point-and-click editor for the bot's <code>config.ini</code> file. Every setting has a
+      description pulled from the config file itself, so you always know what you're changing.
+    </p>
+    <ul>
+      <li><strong>Toggle switches</strong> for true/false settings</li>
+      <li><strong>Dropdowns</strong> for fixed-choice settings like connection type</li>
+      <li><strong>Number spinners</strong> for timeouts, rates, and coordinates</li>
+      <li><strong>Save Config</strong> — writes directly to disk without restarting</li>
+      <li><strong>Restart Bot</strong> — applies changes that require a full restart</li>
+    </ul>
+    <div class="callout callout-tip">
+      <i class="bi bi-lightbulb me-2"></i>
+      Most settings take effect after a restart. The bot supports live config reload for some
+      settings (channels, rate limits) via the <code>!reload</code> admin command on the mesh.
+    </div>
+
+    <h3 id="serial-bridge">Serial Bridge <span class="service-port">internal :5000</span></h3>
+    <p>
+      A small Python service that owns <code>/dev/ttyUSB0</code> and exposes it as a TCP server on
+      port 5000 — internal to the Docker network only, never exposed to the host.
+    </p>
+    <p>It works as a <strong>broadcast multiplexer</strong>:</p>
+    <ul>
+      <li>Every byte received from the radio is sent to <em>all</em> connected TCP clients</li>
+      <li>Writes from any client are queued and sent to the radio one at a time</li>
+    </ul>
+    <p>To check which clients are connected and whether the port is open:</p>
+    <pre><code>docker logs serial-bridge</code></pre>
+
+    <!-- ── Config Overview ───────────────────────────────────────────────── -->
+    <h2 id="config-overview">Configuration Overview</h2>
+    <p>
+      The bot is configured via <code>bot/data/config.ini</code> — an INI-format file divided into
+      sections. You can edit it directly or use the <a href="http://javascript:void(0)" onclick="window.open(window.location.protocol+'//'+window.location.hostname+':8090','_blank')">Config Editor</a>.
+    </p>
+    <div class="callout callout-warn">
+      <i class="bi bi-exclamation-triangle me-2"></i>
+      Always click <strong>Restart Bot</strong> after saving changes. Some settings (like connection
+      type and serial port) require a full restart — they can't be hot-reloaded.
+    </div>
+
+    <!-- Connection -->
+    <h3 id="cfg-connection"><i class="bi bi-broadcast me-2 text-primary"></i>Connection</h3>
+    <p>Controls how the bot physically connects to the MeshCore radio.</p>
+    <table class="config-table">
+      <thead><tr><th>Setting</th><th>What It Does</th><th>Default / Options</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><code>connection_type</code></td>
+          <td>Transport to use. In this Docker stack, always set to <code>tcp</code> — the serial bridge handles the USB connection.</td>
+          <td><code>serial</code> · <code>tcp</code> · <code>ble</code></td>
+        </tr>
+        <tr>
+          <td><code>hostname</code></td>
+          <td>TCP host to connect to. In Docker, use the service name <code>serial-bridge</code>.</td>
+          <td><code>serial-bridge</code></td>
+        </tr>
+        <tr>
+          <td><code>tcp_port</code></td>
+          <td>TCP port the serial bridge listens on.</td>
+          <td><code>5000</code></td>
+        </tr>
+        <tr>
+          <td><code>serial_port</code></td>
+          <td>USB device path. Only used when <code>connection_type = serial</code>.</td>
+          <td><code>/dev/ttyUSB0</code></td>
+        </tr>
+        <tr>
+          <td><code>timeout</code></td>
+          <td>Seconds to wait for a connection before giving up and retrying.</td>
+          <td><code>30</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- Bot Behavior -->
+    <h3 id="cfg-bot"><i class="bi bi-robot me-2 text-success"></i>Bot Behavior</h3>
+    <p>The main section — controls the bot's identity, location, rate limiting, and how it handles messages.</p>
+
+    <h4>Identity</h4>
+    <table class="config-table">
+      <thead><tr><th>Setting</th><th>What It Does</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td><code>bot_name</code></td><td>The name the bot uses to identify itself on the mesh. This is also set as the device name on startup if <code>auto_update_device_name</code> is enabled.</td><td><code>MeshCoreBot</code></td></tr>
+        <tr><td><code>auto_update_device_name</code></td><td>Automatically rename the radio device to match <code>bot_name</code> when the bot starts.</td><td><code>true</code></td></tr>
+        <tr><td><code>node_id</code></td><td>Leave empty for automatic assignment. Only set this if you need a fixed node ID.</td><td><em>empty</em></td></tr>
+        <tr><td><code>command_prefix</code></td><td>Optional prefix required before every command. E.g. <code>!</code> makes commands like <code>!ping</code>. Leave empty to allow commands without a prefix.</td><td><em>empty</em></td></tr>
+      </tbody>
+    </table>
+
+    <h4>Location &amp; Time</h4>
+    <table class="config-table">
+      <thead><tr><th>Setting</th><th>What It Does</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td><code>timezone</code></td><td>Timezone for scheduled messages and time-based features. Use standard tz names.</td><td><code>America/Chicago</code></td></tr>
+        <tr><td><code>bot_latitude</code></td><td>Latitude of the bot's location. Used for weather lookups and proximity calculations.</td><td><code>33.1788</code></td></tr>
+        <tr><td><code>bot_longitude</code></td><td>Longitude of the bot's location.</td><td><code>-96.90622</code></td></tr>
+      </tbody>
+    </table>
+
+    <h4>Rate Limiting</h4>
+    <p>These settings prevent the bot from flooding the mesh network with too many messages.</p>
+    <table class="config-table">
+      <thead><tr><th>Setting</th><th>What It Does</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td><code>rate_limit_seconds</code></td><td>Minimum seconds between any two bot transmissions globally.</td><td><code>10</code></td></tr>
+        <tr><td><code>bot_tx_rate_limit_seconds</code></td><td>Minimum seconds between bot-initiated messages (adverts, scheduled messages).</td><td><code>1.0</code></td></tr>
+        <tr><td><code>per_user_rate_limit_seconds</code></td><td>Minimum seconds between replies to the same user. Prevents one user from spamming the bot.</td><td><code>5</code></td></tr>
+        <tr><td><code>per_user_rate_limit_enabled</code></td><td>Enable or disable per-user rate limiting.</td><td><code>true</code></td></tr>
+        <tr><td><code>tx_delay_ms</code></td><td>Milliseconds to wait before sending a reply. Helps avoid collisions on busy networks.</td><td><code>250</code></td></tr>
+      </tbody>
+    </table>
+
+    <h4>Startup &amp; Advertising</h4>
+    <table class="config-table">
+      <thead><tr><th>Setting</th><th>What It Does</th><th>Options</th></tr></thead>
+      <tbody>
+        <tr><td><code>startup_advert</code></td><td>Whether to announce the bot on startup. <code>flood</code> sends a network-wide advert; <code>zero-hop</code> is local only; <code>false</code> is silent.</td><td><code>false</code> · <code>zero-hop</code> · <code>flood</code></td></tr>
+        <tr><td><code>advert_interval_hours</code></td><td>Send a periodic flood advert every N hours. Set to <code>0</code> to disable.</td><td><code>0</code></td></tr>
+      </tbody>
+    </table>
+
+    <h4>Contact Management</h4>
+    <table class="config-table">
+      <thead><tr><th>Setting</th><th>What It Does</th><th>Options</th></tr></thead>
+      <tbody>
+        <tr><td><code>auto_manage_contacts</code></td><td>How the bot handles new nodes it discovers. <code>bot</code> = bot automatically adds them; <code>device</code> = let the radio handle it; <code>false</code> = manual only.</td><td><code>false</code> · <code>bot</code> · <code>device</code></td></tr>
+        <tr><td><code>max_channels</code></td><td>Maximum number of channels to fetch from the radio. MeshCore supports up to 40.</td><td><code>12</code></td></tr>
+        <tr><td><code>dm_max_retries</code></td><td>How many times to retry a failed direct message.</td><td><code>3</code></td></tr>
+      </tbody>
+    </table>
+
+    <h4>General</h4>
+    <table class="config-table">
+      <thead><tr><th>Setting</th><th>What It Does</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td><code>enabled</code></td><td>Master switch. When <code>false</code> the bot listens but never responds.</td><td><code>true</code></td></tr>
+        <tr><td><code>passive_mode</code></td><td>When <code>true</code> the bot never transmits anything — pure listener mode.</td><td><code>false</code></td></tr>
+        <tr><td><code>db_path</code></td><td>Path to the SQLite database file. Relative paths resolve from the config file's directory.</td><td><code>meshcore_bot.db</code></td></tr>
+      </tbody>
+    </table>
+
+    <!-- Channels -->
+    <h3 id="cfg-channels"><i class="bi bi-chat-dots me-2 text-info"></i>Channels</h3>
+    <table class="config-table">
+      <thead><tr><th>Setting</th><th>What It Does</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td><code>monitor_channels</code></td><td>Comma-separated list of channel names the bot should watch and respond to. Must match the channel names on your radio exactly.</td><td><code>Public,test,emergency</code></td></tr>
+        <tr><td><code>respond_to_dms</code></td><td>Whether the bot responds to direct messages sent to it.</td><td><code>true</code></td></tr>
+        <tr><td><code>channel_keywords</code></td><td>Optional whitelist of commands that are allowed in channels. All commands are always available in DMs. Leave empty to allow all commands in channels.</td><td><code>help,ping,wx</code></td></tr>
+      </tbody>
+    </table>
+
+    <!-- Banned Users -->
+    <h3 id="cfg-banned"><i class="bi bi-person-slash me-2 text-danger"></i>Banned Users</h3>
+    <table class="config-table">
+      <thead><tr><th>Setting</th><th>What It Does</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td><code>banned_users</code></td><td>Comma-separated list of sender names to completely ignore. Matching is prefix-based — <code>BadUser</code> also matches <code>BadUser 🍆</code>. Banned users get no responses in channels or DMs.</td><td><code>SpamBot,TrollUser</code></td></tr>
+      </tbody>
+    </table>
+
+    <!-- Localization -->
+    <h3 id="cfg-localization"><i class="bi bi-translate me-2 text-secondary"></i>Localization</h3>
+    <table class="config-table">
+      <thead><tr><th>Setting</th><th>What It Does</th><th>Options</th></tr></thead>
+      <tbody>
+        <tr><td><code>language</code></td><td>Language code for bot responses. Falls back to English if a translation is missing.</td><td><code>en</code> · <code>es</code> · <code>fr</code> · <code>de</code> · <code>ja</code> · <code>es-MX</code></td></tr>
+        <tr><td><code>translation_path</code></td><td>Directory containing translation JSON files. Only change this if you're using a custom translations folder.</td><td><code>translations/</code></td></tr>
+      </tbody>
+    </table>
+
+    <!-- Admin ACL -->
+    <h3 id="cfg-admin"><i class="bi bi-shield-lock me-2 text-warning"></i>Admin Access Control</h3>
+    <p>Certain commands (like <code>!reload</code> and <code>!repeater</code>) are restricted to admin users only.</p>
+    <table class="config-table">
+      <thead><tr><th>Setting</th><th>What It Does</th><th>Format</th></tr></thead>
+      <tbody>
+        <tr><td><code>admin_pubkeys</code></td><td>Comma-separated list of 64-character hex public keys that have admin privileges. Leave blank to disable all admin commands. Find your public key in the Bot Web Viewer under Contacts.</td><td>64-char hex, e.g. <code>957d4806…</code></td></tr>
+        <tr><td><code>admin_commands</code></td><td>Which commands require admin access.</td><td><code>repeater,webviewer,reload</code></td></tr>
+      </tbody>
+    </table>
+    <div class="callout callout-tip">
+      <i class="bi bi-lightbulb me-2"></i>
+      To find your public key: open the Bot Web Viewer → Contacts tab → find your callsign → the key is shown in the contact detail.
+    </div>
+
+    <!-- Companion Purge -->
+    <h3 id="cfg-purge"><i class="bi bi-trash3 me-2 text-danger"></i>Companion Purge</h3>
+    <p>When the radio's contact list is nearly full, the bot can automatically remove contacts that haven't been heard from in a while.</p>
+    <table class="config-table">
+      <thead><tr><th>Setting</th><th>What It Does</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td><code>companion_purge_enabled</code></td><td>Enable automatic purging of inactive contacts. Disabled by default for safety.</td><td><code>false</code></td></tr>
+        <tr><td><code>companion_dm_threshold_days</code></td><td>Consider a companion inactive if they haven't sent a DM in this many days.</td><td><code>30</code></td></tr>
+      </tbody>
+    </table>
+
+    <!-- Bot Commands -->
+    <h2 id="commands">Bot Commands</h2>
+    <p>These commands can be sent to the bot over the mesh — in a monitored channel or via DM.</p>
+    <table class="config-table">
+      <thead><tr><th>Command</th><th>Description</th><th>Access</th></tr></thead>
+      <tbody>
+        <tr><td><code>ping</code></td><td>Bot replies with a pong and signal info.</td><td>Everyone</td></tr>
+        <tr><td><code>help</code></td><td>Lists all available commands.</td><td>Everyone</td></tr>
+        <tr><td><code>wx &lt;location&gt;</code></td><td>Current weather for a zip code or city (e.g. <code>wx 75068</code> or <code>wx dallas</code>).</td><td>Everyone</td></tr>
+        <tr><td><code>stats</code></td><td>Network statistics — node count, active users, top paths.</td><td>Everyone</td></tr>
+        <tr><td><code>time</code></td><td>Current time in the bot's configured timezone.</td><td>Everyone</td></tr>
+        <tr><td><code>path</code></td><td>Show the routing path between nodes.</td><td>Everyone</td></tr>
+        <tr><td><code>reload</code></td><td>Reload config.ini without restarting the bot. Connection settings cannot be changed this way.</td><td>Admin only</td></tr>
+        <tr><td><code>repeater</code></td><td>Manage the contact/repeater list.</td><td>Admin only</td></tr>
+      </tbody>
+    </table>
+    <div class="callout callout-info">
+      <i class="bi bi-info-circle me-2"></i>
+      If you set a <code>command_prefix</code> in config (e.g. <code>!</code>), all commands must be prefixed —
+      so <code>ping</code> becomes <code>!ping</code>.
+    </div>
+
+    <!-- Troubleshooting -->
+    <h2 id="troubleshooting">Troubleshooting</h2>
+
+    <h3>Dashboard shows "Bot Down?" instead of uptime</h3>
+    <p>The bot web viewer can't find the bot's start time in the database. Check the bot is actually running:</p>
+    <pre><code>docker ps
+docker logs meshcore-bot --tail 30</code></pre>
+    <p>If it's crashing on startup, the most common causes are:</p>
+    <ul>
+      <li>Serial bridge not ready yet — wait 5 seconds and the bot will auto-retry</li>
+      <li>Config syntax error — open the Config Editor and check for obvious mistakes</li>
+    </ul>
+
+    <h3>Bot connects but "Radio Disconnected" shows in dashboard</h3>
+    <p>The serial bridge started but lost the USB device. Check:</p>
+    <pre><code>docker logs serial-bridge
+ls /dev/ttyUSB*</code></pre>
+    <p>If <code>/dev/ttyUSB0</code> is gone, the USB device was unplugged or the kernel dropped it. Re-plug the radio and restart the serial bridge:</p>
+    <pre><code>docker restart serial-bridge</code></pre>
+
+    <h3>Config Editor says "Restart Bot" but uptime doesn't reset</h3>
+    <p>The Docker socket permission may be wrong. Check:</p>
+    <pre><code>docker logs config-editor --tail 20</code></pre>
+    <p>You can manually restart the bot with:</p>
+    <pre><code>docker restart meshcore-bot</code></pre>
+
+    <h3>RemoteTerm shows "Connecting…" forever</h3>
+    <p>RemoteTerm connects via the serial bridge. If the bridge is healthy but RemoteTerm can't connect:</p>
+    <pre><code>docker restart remoteterm</code></pre>
+    <p>If that doesn't help, restart the whole stack:</p>
+    <pre><code>cd ~/meshcore && docker compose down && docker compose up -d</code></pre>
+
+    <div style="height:4rem"></div>
+
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// ── Theme (shared with dashboard via localStorage) ────────────────────────────
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const icon = document.querySelector('#theme-toggle i');
+  if (icon) icon.className = theme === 'dark' ? 'bi bi-moon-stars-fill' : 'bi bi-sun-fill';
+  localStorage.setItem('meshcore-theme', theme);
+}
+function toggleTheme() {
+  applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+}
+applyTheme(localStorage.getItem('meshcore-theme') || 'dark');
+
+// ── Active sidebar link on scroll ─────────────────────────────────────────────
+const headings = document.querySelectorAll('h2[id], h3[id]');
+const navLinks  = document.querySelectorAll('.docs-sidebar .nav-link');
+const observer  = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      navLinks.forEach(l => l.classList.remove('active'));
+      const active = document.querySelector(`.docs-sidebar a[href="#${e.target.id}"]`);
+      if (active) active.classList.add('active');
+    }
+  });
+}, { rootMargin: '-20% 0px -70% 0px' });
+headings.forEach(h => observer.observe(h));
+</script>
+</body>
+</html>

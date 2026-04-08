@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MeshCore Bot — Config Editor</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <style>
+    body { background: #f0f2f5; }
+    .navbar-brand { font-weight: 700; letter-spacing: .5px; }
+    .card { border: none; border-radius: 12px; }
+    .card-header {
+      border-radius: 12px 12px 0 0 !important;
+      cursor: pointer;
+      user-select: none;
+      transition: filter .15s;
+    }
+    .card-header:hover { filter: brightness(0.95); }
+    .section-desc { font-size: .82rem; opacity: .8; }
+    .field-key   { font-size: .75rem; font-family: monospace; opacity: .6; }
+    .form-text   { font-size: .8rem; }
+    .chevron     { transition: transform .2s; }
+    .collapsed .chevron { transform: rotate(-90deg); }
+    #toast-container { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 9999; }
+    .restart-banner {
+      display: none;
+      position: sticky;
+      top: 56px;
+      z-index: 100;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Navbar ──────────────────────────────────────────────────────────────── -->
+<nav class="navbar navbar-dark bg-dark sticky-top shadow-sm">
+  <div class="container-fluid">
+    <a href="#" onclick="window.location.href='http://'+window.location.hostname;return false;" class="navbar-brand text-decoration-none text-white"><i class="bi bi-arrow-left me-1"></i></a>
+    <span class="navbar-brand"><i class="bi bi-sliders2 me-2"></i>MeshCore Bot Config Editor</span>
+    <div class="d-flex align-items-center gap-2">
+      <span id="bot-badge" class="badge rounded-pill bg-secondary">
+        <i class="bi bi-circle-fill me-1" style="font-size:.6rem"></i>checking…
+      </span>
+      <button class="btn btn-sm btn-outline-warning" id="restart-btn" onclick="restartBot()">
+        <i class="bi bi-arrow-clockwise me-1"></i>Restart Bot
+      </button>
+      <button class="btn btn-sm btn-success" id="save-btn" onclick="saveConfig()">
+        <i class="bi bi-floppy me-1"></i>Save Config
+      </button>
+    </div>
+  </div>
+</nav>
+
+<!-- ── Restart reminder banner ────────────────────────────────────────────── -->
+<div id="restart-banner" class="restart-banner alert alert-warning alert-dismissible mb-0 rounded-0 border-0 border-bottom">
+  <i class="bi bi-exclamation-triangle-fill me-2"></i>
+  Config saved — <strong>restart the bot</strong> for all changes to take effect.
+  <button class="btn btn-sm btn-warning ms-3" onclick="restartBot()">
+    <i class="bi bi-arrow-clockwise me-1"></i>Restart Now
+  </button>
+  <button type="button" class="btn-close" onclick="document.getElementById('restart-banner').style.display='none'"></button>
+</div>
+
+<!-- ── Toast container ────────────────────────────────────────────────────── -->
+<div id="toast-container"></div>
+
+<!-- ── Main content ───────────────────────────────────────────────────────── -->
+<div class="container py-4" style="max-width:860px">
+
+  <p class="text-muted small mb-4">
+    <i class="bi bi-file-earmark-text me-1"></i>
+    Editing: <code>{{ config_path }}</code>
+  </p>
+
+  {% for section_name in order %}
+  {% set fields = sections[section_name] %}
+  {% set meta = section_meta.get(section_name, {"title": section_name, "desc": "", "icon": "bi-gear", "color": "secondary", "open": True}) %}
+
+  <div class="card shadow-sm mb-3">
+    <!-- Section header -->
+    <div class="card-header bg-{{ meta.color }} {% if meta.color in ['warning'] %}text-dark{% else %}text-white{% endif %} d-flex justify-content-between align-items-center"
+         data-bs-toggle="collapse" data-bs-target="#sec-{{ section_name }}"
+         aria-expanded="{{ 'true' if meta.open else 'false' }}">
+      <div>
+        <i class="bi {{ meta.icon }} me-2 fs-5"></i>
+        <strong>{{ meta.title }}</strong>
+        {% if meta.desc %}
+        <span class="section-desc ms-2 d-none d-md-inline">— {{ meta.desc }}</span>
+        {% endif %}
+      </div>
+      <i class="bi bi-chevron-down chevron {% if not meta.open %}rotate-n90{% endif %}"></i>
+    </div>
+
+    <!-- Section body -->
+    <div class="collapse {% if meta.open %}show{% endif %}" id="sec-{{ section_name }}">
+      <div class="card-body pt-3 pb-2">
+
+        {% if fields %}
+          {% for key, field in fields.items() %}
+          <div class="row mb-3 field-row align-items-start"
+               data-section="{{ section_name }}" data-key="{{ key }}">
+
+            <!-- Label column -->
+            <div class="col-md-4 pt-2">
+              <label class="fw-semibold mb-0" for="f-{{ section_name }}-{{ key }}">
+                {{ field.label }}
+              </label>
+              <div class="field-key">{{ key }}</div>
+            </div>
+
+            <!-- Input column -->
+            <div class="col-md-8">
+
+              {# ── Boolean toggle ── #}
+              {% if field.type == 'boolean' %}
+              <div class="form-check form-switch mt-2">
+                <input class="form-check-input field-input" type="checkbox"
+                       id="f-{{ section_name }}-{{ key }}"
+                       data-type="boolean"
+                       {{ 'checked' if field.value == 'true' else '' }}>
+                <label class="form-check-label text-muted" for="f-{{ section_name }}-{{ key }}">
+                  {{ 'Enabled' if field.value == 'true' else 'Disabled' }}
+                </label>
+              </div>
+
+              {# ── Select / dropdown ── #}
+              {% elif field.type == 'select' %}
+              <select class="form-select field-input" id="f-{{ section_name }}-{{ key }}">
+                {% for opt in field.options %}
+                <option value="{{ opt }}" {{ 'selected' if field.value == opt else '' }}>{{ opt }}</option>
+                {% endfor %}
+              </select>
+
+              {# ── Textarea ── #}
+              {% elif field.type == 'textarea' %}
+              <textarea class="form-control field-input font-monospace"
+                        id="f-{{ section_name }}-{{ key }}"
+                        rows="{{ field.rows | default(3) }}">{{ field.value }}</textarea>
+
+              {# ── Integer ── #}
+              {% elif field.type == 'integer' %}
+              <input type="number" class="form-control field-input"
+                     id="f-{{ section_name }}-{{ key }}"
+                     value="{{ field.value }}"
+                     step="1"
+                     {% if field.min is defined %}min="{{ field.min }}"{% endif %}
+                     {% if field.max is defined %}max="{{ field.max }}"{% endif %}>
+
+              {# ── Float ── #}
+              {% elif field.type == 'float' %}
+              <input type="number" class="form-control field-input"
+                     id="f-{{ section_name }}-{{ key }}"
+                     value="{{ field.value }}"
+                     step="{{ field.step | default('0.01') }}"
+                     {% if field.min is defined %}min="{{ field.min }}"{% endif %}
+                     {% if field.max is defined %}max="{{ field.max }}"{% endif %}>
+
+              {# ── Default: text ── #}
+              {% else %}
+              <input type="text" class="form-control field-input"
+                     id="f-{{ section_name }}-{{ key }}"
+                     value="{{ field.value }}"
+                     {% if field.placeholder is defined %}placeholder="{{ field.placeholder }}"{% endif %}>
+              {% endif %}
+
+              {% if field.help %}
+              <div class="form-text">{{ field.help }}</div>
+              {% endif %}
+
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted small mb-2">No settings in this section.</p>
+        {% endif %}
+
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+
+  <!-- Bottom save button -->
+  <div class="d-flex justify-content-end mt-2 mb-5">
+    <button class="btn btn-success btn-lg px-5" onclick="saveConfig()">
+      <i class="bi bi-floppy me-2"></i>Save Config
+    </button>
+  </div>
+
+</div><!-- /container -->
+
+<!-- ── Scripts ────────────────────────────────────────────────────────────── -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// ── Collapse chevron animation ────────────────────────────────────────────────
+document.querySelectorAll('[data-bs-toggle="collapse"]').forEach(header => {
+  const target = document.querySelector(header.dataset.bsTarget);
+  if (!target) return;
+  target.addEventListener('show.bs.collapse',   () => header.querySelector('.chevron').style.transform = 'rotate(0deg)');
+  target.addEventListener('hide.bs.collapse',   () => header.querySelector('.chevron').style.transform = 'rotate(-90deg)');
+  if (!target.classList.contains('show'))
+    header.querySelector('.chevron').style.transform = 'rotate(-90deg)';
+});
+
+// ── Boolean toggle label update ───────────────────────────────────────────────
+document.querySelectorAll('input[data-type="boolean"]').forEach(cb => {
+  const lbl = cb.nextElementSibling;
+  cb.addEventListener('change', () => { lbl.textContent = cb.checked ? 'Enabled' : 'Disabled'; });
+});
+
+// ── Collect all form values ───────────────────────────────────────────────────
+function collectValues() {
+  const result = {};
+  document.querySelectorAll('.field-row').forEach(row => {
+    const section = row.dataset.section;
+    const key     = row.dataset.key;
+    const input   = row.querySelector('.field-input');
+    if (!input) return;
+    if (!result[section]) result[section] = {};
+    result[section][key] = (input.type === 'checkbox') ? (input.checked ? 'true' : 'false') : input.value;
+  });
+  return result;
+}
+
+// ── Save config ───────────────────────────────────────────────────────────────
+async function saveConfig() {
+  const btn = document.getElementById('save-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving…';
+  try {
+    const res  = await fetch('/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(collectValues())});
+    const data = await res.json();
+    if (data.ok) {
+      showToast('Config saved successfully!', 'success');
+      document.getElementById('restart-banner').style.display = 'block';
+    } else {
+      showToast('Save failed: ' + data.error, 'danger');
+    }
+  } catch(e) {
+    showToast('Save error: ' + e, 'danger');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-floppy me-1"></i>Save Config';
+  }
+}
+
+// ── Restart bot ───────────────────────────────────────────────────────────────
+async function restartBot() {
+  const btn = document.getElementById('restart-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Restarting…';
+  try {
+    const res  = await fetch('/restart', {method:'POST'});
+    const data = await res.json();
+    if (data.ok) {
+      showToast('Bot restarting… give it a few seconds.', 'warning');
+      document.getElementById('restart-banner').style.display = 'none';
+      setTimeout(pollStatus, 4000);
+    } else {
+      showToast('Restart failed: ' + data.error, 'danger');
+    }
+  } catch(e) {
+    showToast('Restart error: ' + e, 'danger');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i>Restart Bot';
+  }
+}
+
+// ── Bot status badge ──────────────────────────────────────────────────────────
+async function pollStatus() {
+  try {
+    const data = await fetch('/status').then(r => r.json());
+    const badge = document.getElementById('bot-badge');
+    if (data.ok && data.status === 'running') {
+      badge.className = 'badge rounded-pill bg-success';
+      badge.innerHTML = '<i class="bi bi-circle-fill me-1" style="font-size:.6rem"></i>Bot Running';
+    } else {
+      badge.className = 'badge rounded-pill bg-danger';
+      badge.innerHTML = '<i class="bi bi-circle-fill me-1" style="font-size:.6rem"></i>' + (data.status || 'Offline');
+    }
+  } catch {
+    document.getElementById('bot-badge').className = 'badge rounded-pill bg-secondary';
+  }
+}
+pollStatus();
+setInterval(pollStatus, 15000);
+
+// ── Toast helper ──────────────────────────────────────────────────────────────
+function showToast(message, type='info') {
+  const container = document.getElementById('toast-container');
+  const id = 'toast-' + Date.now();
+  container.insertAdjacentHTML('beforeend', `
+    <div id="${id}" class="toast align-items-center text-bg-${type} border-0 mb-2 show" role="alert">
+      <div class="d-flex">
+        <div class="toast-body fw-semibold">${message}</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" onclick="this.closest('.toast').remove()"></button>
+      </div>
+    </div>`);
+  setTimeout(() => document.getElementById(id)?.remove(), 5000);
+}
+</script>
+</body>
+</html>

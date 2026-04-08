@@ -1,0 +1,38 @@
+# ── Secrets & local tooling ───────────────────────────────────────────────────
+.env
+.claude/
+
+# ── Bot data (user-specific, generated at runtime) ────────────────────────────
+bot/data/config.ini
+bot/data/*.db
+bot/data/*.log
+bot/data/backups/
+bot/data/databases/
+bot/data/logs/
+
+# ── RemoteTerm runtime data ───────────────────────────────────────────────────
+remoteterm/data/
+
+# ── Bot source runtime artifacts ─────────────────────────────────────────────
+bot-src/venv/
+bot-src/__pycache__/
+bot-src/*.db
+bot-src/*.log
+bot-src/logs/
+bot-src/local/
+bot-src/data/
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# ── Docker ────────────────────────────────────────────────────────────────────
+.docker/
+
+# ── OS ────────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini

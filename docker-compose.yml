@@ -1,0 +1,63 @@
+services:
+  serial-bridge:
+    build: ./serial-bridge
+    container_name: serial-bridge
+    restart: unless-stopped
+    devices:
+      - /dev/ttyUSB0:/dev/ttyUSB0
+    environment:
+      SERIAL_PORT: /dev/ttyUSB0
+      BAUD_RATE: "115200"
+      TCP_PORT: "5000"
+
+  meshcore-bot:
+    build: ./bot-src
+    container_name: meshcore-bot
+    restart: unless-stopped
+    depends_on:
+      - serial-bridge
+    volumes:
+      - ./bot/data:/data/config
+    # No direct host port — nginx proxies :8080
+
+  remoteterm:
+    image: docker.io/jkingsman/remoteterm-meshcore:latest
+    container_name: remoteterm
+    restart: unless-stopped
+    depends_on:
+      - serial-bridge
+    volumes:
+      - ./remoteterm/data:/app/data
+    environment:
+      MESHCORE_DATABASE_PATH: data/meshcore.db
+      MESHCORE_TCP_HOST: serial-bridge
+      MESHCORE_TCP_PORT: "5000"
+    # No direct host port — nginx proxies :8000
+
+  config-editor:
+    build: ./config-editor
+    container_name: config-editor
+    restart: unless-stopped
+    volumes:
+      - ./bot/data:/data/config
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/data/project          # gives access to .env for CF setup
+    ports:
+      - "8090:8090"
+    environment:
+      CONFIG_PATH: /data/config/config.ini
+      BOT_CONTAINER: meshcore-bot
+      COMPOSE_DIR: /data/project
+
+  dashboard:
+    build: ./nginx
+    container_name: dashboard
+    restart: unless-stopped
+    depends_on:
+      - meshcore-bot
+      - remoteterm
+      - config-editor
+    ports:
+      - "80:80"
+      - "8080:8080"
+      - "8000:8000"

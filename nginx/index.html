@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MeshCore Dashboard</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <style>
+    /* ── Dark theme (default) ── */
+    [data-theme="dark"] {
+      --bg:          #0d1117;
+      --surface:     #161b22;
+      --border:      #30363d;
+      --text:        #e6edf3;
+      --text-muted:  #8b949e;
+      --table-hover: rgba(255,255,255,.04);
+    }
+    /* ── Light theme ── */
+    [data-theme="light"] {
+      --bg:            #f0f2f5;
+      --surface:       #ffffff;
+      --navbar-bg:     #1a1f2e;
+      --border:        #dee2e6;
+      --text:          #212529;
+      --text-muted:    #6c757d;
+      --table-hover:   rgba(0,0,0,.04);
+    }
+    [data-theme="dark"] {
+      --navbar-bg:     #161b22;
+    }
+    body        { background: var(--bg); color: var(--text); min-height: 100vh; transition: background .2s, color .2s; }
+    .navbar     { background: var(--navbar-bg) !important; border-bottom: 1px solid var(--border); }
+    .navbar .navbar-brand,
+    .navbar #refresh-indicator,
+    .navbar #theme-toggle { color: #e6edf3 !important; }
+    .card       { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; color: var(--text); }
+    .card-header{ background: transparent; border-bottom: 1px solid var(--border); font-weight: 600; }
+    .table      { --bs-table-bg: transparent; --bs-table-hover-bg: var(--table-hover); color: var(--text); border-color: var(--border); }
+    .stat-value { font-size: 2rem; font-weight: 700; line-height: 1.1; }
+    .stat-label { font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+    .service-card { transition: transform .15s, border-color .15s; cursor: pointer; text-decoration: none; color: var(--text); }
+    .service-card:hover { transform: translateY(-3px); border-color: #388bfd !important; color: var(--text); }
+    .badge-pill { font-size: .75rem; padding: .35em .75em; border-radius: 20px; }
+    .last-heard-row { font-size: .88rem; }
+    .last-heard-row td { padding: .4rem .6rem; border-color: var(--border); }
+    .text-muted { color: var(--text-muted) !important; }
+    #theme-toggle { font-size: 1.1rem; background: none; border: none; color: var(--text); cursor: pointer; padding: .25rem .5rem; border-radius: 6px; }
+    #theme-toggle:hover { background: var(--border); }
+    .spinner-sm { width: 1rem; height: 1rem; }
+    #refresh-indicator { font-size: .75rem; color: var(--text-muted); }
+    .component-row { font-size: .85rem; padding: .25rem 0; border-bottom: 1px solid var(--border); }
+    .component-row:last-child { border-bottom: none; }
+    /* ── Tab nav ── */
+    .main-tab-nav .nav-link { color: var(--text-muted); border-radius: 8px; font-weight: 500; }
+    .main-tab-nav .nav-link:hover { color: var(--text); background: var(--border); }
+    .main-tab-nav .nav-link.active { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    /* ── CF setup ── */
+    .cf-step-num { width: 2rem; height: 2rem; border-radius: 50%; background: #f6821f; color: #fff; font-weight: 700; font-size: .9rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .cf-url-row  { font-family: monospace; font-size: .88rem; padding: .4rem .75rem; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); margin-bottom: .4rem; }
+    .token-input-wrap { position: relative; }
+    .token-input-wrap input { padding-right: 2.8rem; font-family: monospace; }
+    .token-show-btn { position: absolute; right: .6rem; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 1rem; }
+    .cf-status-banner { border-radius: 10px; padding: 1rem 1.25rem; display: flex; align-items: center; gap: .75rem; }
+  </style>
+</head>
+<body>
+
+<!-- ── Navbar ──────────────────────────────────────────────────────────────── -->
+<nav class="navbar navbar-dark sticky-top">
+  <div class="container-fluid">
+    <span class="navbar-brand fw-bold">
+      <i class="bi bi-broadcast me-2 text-success"></i>MeshCore Dashboard
+    </span>
+    <a href="/docs" class="btn btn-sm btn-outline-light ms-2">
+      <i class="bi bi-book me-1"></i>Docs
+    </a>
+    <div class="d-flex align-items-center gap-3">
+      <span id="refresh-indicator"><i class="bi bi-arrow-clockwise me-1"></i>Refreshes every 30s</span>
+      <span id="bot-status-badge" class="badge badge-pill bg-secondary">
+        <i class="bi bi-circle-fill me-1" style="font-size:.55rem"></i>Loading…
+      </span>
+      <button id="theme-toggle" title="Toggle light/dark mode" onclick="toggleTheme()">
+        <i class="bi bi-moon-stars-fill"></i>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<div class="container-fluid py-4 px-4" style="max-width:1200px">
+
+  <!-- ── Tab nav ─────────────────────────────────────────────────────────── -->
+  <ul class="nav main-tab-nav mb-4 gap-1">
+    <li class="nav-item">
+      <button class="nav-link active px-4 py-2" id="tab-btn-dashboard" onclick="showTab('dashboard')">
+        <i class="bi bi-speedometer2 me-2"></i>Dashboard
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link px-4 py-2" id="tab-btn-cloudflare" onclick="showTab('cloudflare')">
+        <i class="bi bi-cloud-lock me-2"></i>Cloudflare Access
+        <span id="cf-tab-badge" class="badge rounded-pill bg-secondary ms-2" style="font-size:.65rem;display:none"></span>
+      </button>
+    </li>
+  </ul>
+
+  <!-- ════════════════════════════════════════════════════════════════════════
+       DASHBOARD TAB
+       ════════════════════════════════════════════════════════════════════ -->
+  <div id="pane-dashboard">
+
+    <!-- ── Row 1: Uptime + Activity + Signal ─────────────────────────────── -->
+    <div class="row g-3 mb-3">
+
+      <!-- Bot Status + Uptime -->
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-robot me-2 text-success"></i>Bot Status</span>
+            <span id="radio-badge" class="badge badge-pill bg-secondary">—</span>
+          </div>
+          <div class="card-body">
+            <div class="d-flex align-items-end gap-3 mb-3">
+              <div>
+                <div class="stat-value" id="uptime-val">—</div>
+                <div class="stat-label">Uptime</div>
+              </div>
+              <div class="ms-auto text-end">
+                <div class="fw-semibold" id="web-clients-val">—</div>
+                <div class="stat-label">Web Clients</div>
+              </div>
+            </div>
+            <div id="components-list">
+              <div class="text-muted small">Loading components…</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Activity 24h -->
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-header">
+            <i class="bi bi-activity me-2 text-info"></i>Activity — Last 24h
+          </div>
+          <div class="card-body">
+            <div class="row g-3 text-center">
+              <div class="col-6">
+                <div class="stat-value text-info" id="nodes-24h">—</div>
+                <div class="stat-label">Nodes Seen</div>
+              </div>
+              <div class="col-6">
+                <div class="stat-value text-warning" id="messages-24h">—</div>
+                <div class="stat-label">Messages</div>
+              </div>
+              <div class="col-6">
+                <div class="stat-value text-success" id="commands-24h">—</div>
+                <div class="stat-label">Commands</div>
+              </div>
+              <div class="col-6">
+                <div class="stat-value text-primary" id="adverts-24h">—</div>
+                <div class="stat-label">Adverts</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Signal Quality -->
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-header">
+            <i class="bi bi-reception-4 me-2 text-warning"></i>Signal Quality — 24h
+          </div>
+          <div class="card-body">
+            <div class="row g-3 text-center">
+              <div class="col-6">
+                <div class="stat-value text-warning" id="avg-rssi">—</div>
+                <div class="stat-label">Avg RSSI (dBm)</div>
+              </div>
+              <div class="col-6">
+                <div class="stat-value text-success" id="avg-snr">—</div>
+                <div class="stat-label">Avg SNR (dB)</div>
+              </div>
+              <div class="col-6">
+                <div class="stat-value" id="avg-hops">—</div>
+                <div class="stat-label">Avg Hops</div>
+              </div>
+              <div class="col-6">
+                <div class="stat-value" id="max-hops">—</div>
+                <div class="stat-label">Max Hops</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Row 2: Last Heard + Top Commands ──────────────────────────────── -->
+    <div class="row g-3 mb-3">
+
+      <!-- Last Heard -->
+      <div class="col-md-7">
+        <div class="card h-100">
+          <div class="card-header">
+            <i class="bi bi-clock-history me-2 text-primary"></i>Last Heard
+          </div>
+          <div class="card-body p-0">
+            <table class="table table-dark table-hover mb-0" style="border-color:#30363d">
+              <thead>
+                <tr style="font-size:.78rem;text-transform:uppercase;opacity:.6;border-color:#30363d">
+                  <th class="ps-3">Time</th>
+                  <th>User</th>
+                  <th>Channel</th>
+                  <th>Command</th>
+                </tr>
+              </thead>
+              <tbody id="last-heard-body">
+                <tr><td colspan="4" class="text-muted ps-3">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top Commands + Top Users -->
+      <div class="col-md-5">
+        <div class="card h-100">
+          <div class="card-header">
+            <i class="bi bi-bar-chart me-2 text-success"></i>Top Commands &amp; Users
+          </div>
+          <div class="card-body">
+            <div class="row">
+              <div class="col-6">
+                <div class="stat-label mb-2">Commands</div>
+                <div id="top-commands">—</div>
+              </div>
+              <div class="col-6">
+                <div class="stat-label mb-2">Users</div>
+                <div id="top-users">—</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Row 3: Service launch cards ───────────────────────────────────── -->
+    <div class="row g-3 mb-2">
+      <div class="col-12">
+        <div class="stat-label mb-2">
+          <i class="bi bi-grid me-1"></i>Services
+        </div>
+      </div>
+      <div class="col-md-4">
+        <a href="javascript:void(0)" onclick="openService(8080,'bot')" class="card service-card text-decoration-none text-white">
+          <div class="card-body d-flex align-items-center gap-3">
+            <i class="bi bi-speedometer2 fs-2 text-success"></i>
+            <div>
+              <div class="fw-semibold">Bot Web Viewer</div>
+              <div class="text-muted small">Dashboard · Contacts · Mesh · Stats</div>
+            </div>
+            <i class="bi bi-arrow-up-right ms-auto text-muted"></i>
+          </div>
+        </a>
+      </div>
+      <div class="col-md-4">
+        <a href="javascript:void(0)" onclick="openService(8000,'term')" class="card service-card text-decoration-none text-white">
+          <div class="card-body d-flex align-items-center gap-3">
+            <i class="bi bi-terminal fs-2 text-info"></i>
+            <div>
+              <div class="fw-semibold">RemoteTerm</div>
+              <div class="text-muted small">Interactive radio terminal</div>
+            </div>
+            <i class="bi bi-arrow-up-right ms-auto text-muted"></i>
+          </div>
+        </a>
+      </div>
+      <div class="col-md-4">
+        <a href="javascript:void(0)" onclick="openService(8090,null)" class="card service-card text-decoration-none text-white">
+          <div class="card-body d-flex align-items-center gap-3">
+            <i class="bi bi-sliders2 fs-2 text-warning"></i>
+            <div>
+              <div class="fw-semibold">Config Editor</div>
+              <div class="text-muted small">Bot settings · Easy setup</div>
+            </div>
+            <i class="bi bi-arrow-up-right ms-auto text-muted"></i>
+          </div>
+        </a>
+      </div>
+    </div>
+
+  </div><!-- /pane-dashboard -->
+
+  <!-- ════════════════════════════════════════════════════════════════════════
+       CLOUDFLARE TAB
+       ════════════════════════════════════════════════════════════════════ -->
+  <div id="pane-cloudflare" style="display:none">
+
+    <!-- Status banner -->
+    <div id="cf-status-banner" class="cf-status-banner bg-secondary bg-opacity-25 mb-4">
+      <i class="bi bi-circle-fill fs-5 text-secondary" id="cf-status-icon"></i>
+      <div>
+        <div class="fw-semibold" id="cf-status-text">Checking tunnel status…</div>
+        <div class="text-muted small" id="cf-status-sub"></div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+
+      <!-- ── Left column: setup steps ───────────────────────────────────── -->
+      <div class="col-lg-7">
+
+        <!-- Step 1 -->
+        <div class="card mb-3">
+          <div class="card-header d-flex align-items-center gap-2">
+            <div class="cf-step-num">1</div>
+            <span>Create your Cloudflare tunnel</span>
+          </div>
+          <div class="card-body">
+            <ol class="mb-0 ps-3" style="line-height:2">
+              <li>Log in to <strong>dash.cloudflare.com</strong> and open <strong>Zero Trust</strong></li>
+              <li>Go to <strong>Networks → Tunnels</strong> and click <strong>Create a tunnel</strong></li>
+              <li>Choose <strong>Cloudflared</strong>, name it <code>meshcore</code>, and click Save</li>
+              <li>On the <em>Install connector</em> screen, copy the <strong>tunnel token</strong> (the long string shown after <code>--token</code>)</li>
+            </ol>
+            <div class="mt-3">
+              <a href="https://dash.cloudflare.com" target="_blank" class="btn btn-sm btn-outline-warning">
+                <i class="bi bi-box-arrow-up-right me-1"></i>Open Cloudflare Dashboard
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Token + Domain -->
+        <div class="card mb-3">
+          <div class="card-header d-flex align-items-center gap-2">
+            <div class="cf-step-num">2</div>
+            <span>Enter your tunnel token</span>
+          </div>
+          <div class="card-body">
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Tunnel Token</label>
+              <div class="token-input-wrap">
+                <input type="password" class="form-control" id="cf-token-input"
+                       placeholder="Paste your tunnel token here…">
+                <button class="token-show-btn" type="button" onclick="toggleTokenVis()" title="Show/hide token">
+                  <i class="bi bi-eye" id="cf-eye-icon"></i>
+                </button>
+              </div>
+              <div class="form-text">Your token is stored locally and never sent anywhere except to Cloudflare.</div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Your Domain</label>
+              <input type="text" class="form-control" id="cf-domain-input"
+                     placeholder="e.g. yourdomain.com"
+                     oninput="updateHostnameTable()">
+              <div class="form-text">Used to display your remote access URLs below.</div>
+            </div>
+            <button class="btn btn-warning fw-semibold px-4" onclick="cfSave()">
+              <i class="bi bi-floppy me-1"></i>Save Token
+            </button>
+            <div id="cf-save-feedback" class="mt-2 small"></div>
+          </div>
+        </div>
+
+        <!-- Step 3: Hostnames -->
+        <div class="card mb-3">
+          <div class="card-header d-flex align-items-center gap-2">
+            <div class="cf-step-num">3</div>
+            <span>Configure public hostnames in Cloudflare</span>
+          </div>
+          <div class="card-body">
+            <p class="text-muted small mb-3">
+              In your Cloudflare tunnel settings, go to <strong>Public Hostnames</strong> and add these three routes.
+              Use <strong>HTTP</strong> as the type for all three.
+            </p>
+            <table class="table table-sm mb-0" style="font-size:.88rem">
+              <thead>
+                <tr class="text-muted" style="font-size:.75rem;text-transform:uppercase">
+                  <th>Subdomain</th>
+                  <th>Domain</th>
+                  <th>Type</th>
+                  <th>URL</th>
+                </tr>
+              </thead>
+              <tbody id="hostname-table">
+                <tr><td><code>mesh</code></td><td id="ht-domain-1" class="text-muted">your-domain.com</td><td>HTTP</td><td><code>dashboard:80</code></td></tr>
+                <tr><td><code>bot</code></td> <td id="ht-domain-2" class="text-muted">your-domain.com</td><td>HTTP</td><td><code>dashboard:8080</code></td></tr>
+                <tr><td><code>term</code></td><td id="ht-domain-3" class="text-muted">your-domain.com</td><td>HTTP</td><td><code>dashboard:8000</code></td></tr>
+              </tbody>
+            </table>
+            <div class="form-text mt-2">
+              <i class="bi bi-info-circle me-1"></i>
+              Use the container name <code>dashboard</code> (not <code>localhost</code>) — the tunnel runs inside Docker.
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 4: Start/Stop -->
+        <div class="card mb-3">
+          <div class="card-header d-flex align-items-center gap-2">
+            <div class="cf-step-num">4</div>
+            <span>Start the tunnel</span>
+          </div>
+          <div class="card-body">
+            <p class="text-muted small mb-3">
+              Once your token is saved and hostnames are configured in Cloudflare, start the tunnel connector.
+              It will automatically reconnect if the server reboots.
+            </p>
+            <div class="d-flex gap-2 flex-wrap">
+              <button class="btn btn-success fw-semibold px-4" id="cf-start-btn" onclick="cfStart()">
+                <i class="bi bi-play-fill me-1"></i>Start Tunnel
+              </button>
+              <button class="btn btn-outline-danger fw-semibold px-4" id="cf-stop-btn" onclick="cfStop()">
+                <i class="bi bi-stop-fill me-1"></i>Stop Tunnel
+              </button>
+            </div>
+            <div id="cf-action-feedback" class="mt-2 small"></div>
+          </div>
+        </div>
+
+      </div><!-- /left col -->
+
+      <!-- ── Right column: remote URLs + optional Access tip ────────────── -->
+      <div class="col-lg-5">
+
+        <!-- Remote URLs -->
+        <div class="card mb-3">
+          <div class="card-header">
+            <i class="bi bi-globe me-2 text-info"></i>Your Remote Access URLs
+          </div>
+          <div class="card-body">
+            <p class="text-muted small mb-3">
+              Once the tunnel is running and hostnames are configured, you can reach your stack from anywhere:
+            </p>
+            <div id="cf-url-dashboard" class="cf-url-row d-flex justify-content-between align-items-center">
+              <span><i class="bi bi-speedometer2 me-2 text-success"></i><span class="url-text">mesh.<span class="url-domain">your-domain.com</span></span></span>
+              <a href="#" class="btn btn-sm btn-outline-secondary" id="cf-url-dash-link" target="_blank"><i class="bi bi-box-arrow-up-right"></i></a>
+            </div>
+            <div id="cf-url-bot" class="cf-url-row d-flex justify-content-between align-items-center">
+              <span><i class="bi bi-robot me-2 text-warning"></i><span class="url-text">bot.<span class="url-domain">your-domain.com</span></span></span>
+              <a href="#" class="btn btn-sm btn-outline-secondary" id="cf-url-bot-link" target="_blank"><i class="bi bi-box-arrow-up-right"></i></a>
+            </div>
+            <div id="cf-url-term" class="cf-url-row d-flex justify-content-between align-items-center">
+              <span><i class="bi bi-terminal me-2 text-info"></i><span class="url-text">term.<span class="url-domain">your-domain.com</span></span></span>
+              <a href="#" class="btn btn-sm btn-outline-secondary" id="cf-url-term-link" target="_blank"><i class="bi bi-box-arrow-up-right"></i></a>
+            </div>
+            <div class="form-text mt-2">URLs update as you type your domain above.</div>
+          </div>
+        </div>
+
+        <!-- Zero Trust Access tip -->
+        <div class="card mb-3">
+          <div class="card-header">
+            <i class="bi bi-shield-check me-2 text-success"></i>Optional: Add Login Protection
+          </div>
+          <div class="card-body">
+            <p class="text-muted small mb-2">
+              Cloudflare Zero Trust Access lets you put a login gate in front of your services — only approved email addresses can connect.
+            </p>
+            <ol class="text-muted small ps-3 mb-2" style="line-height:1.8">
+              <li>In Zero Trust go to <strong>Access → Applications</strong></li>
+              <li>Click <strong>Add an application → Self-hosted</strong></li>
+              <li>Set the domain to <code>*.yourdomain.com</code> (or your domain)</li>
+              <li>Add a policy with your email address</li>
+            </ol>
+            <p class="text-muted small mb-0">Anyone else hitting your URLs will see a Cloudflare login page instead of your services.</p>
+          </div>
+        </div>
+
+      </div><!-- /right col -->
+    </div><!-- /row -->
+  </div><!-- /pane-cloudflare -->
+
+</div><!-- /container -->
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+
+// ── CF domain state ───────────────────────────────────────────────────────────
+let cfDomain = null;   // set when CF is configured with a domain
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+function showTab(name) {
+  document.getElementById('pane-dashboard').style.display  = name === 'dashboard'  ? '' : 'none';
+  document.getElementById('pane-cloudflare').style.display = name === 'cloudflare' ? '' : 'none';
+  document.getElementById('tab-btn-dashboard').classList.toggle('active',  name === 'dashboard');
+  document.getElementById('tab-btn-cloudflare').classList.toggle('active', name === 'cloudflare');
+  if (name === 'cloudflare') cfPollStatus();
+}
+
+// ── CF-aware service opener ───────────────────────────────────────────────────
+function openService(port, cfSub) {
+  if (cfDomain && cfSub) {
+    window.location.href = `https://${cfSub}.${cfDomain}`;
+  } else {
+    window.location.href = `${window.location.protocol}//${window.location.hostname}:${port}`;
+  }
+}
+
+// ── Formatting helpers ────────────────────────────────────────────────────────
+function formatUptime(seconds) {
+  if (!seconds || seconds <= 0) return 'Offline';
+  const d = Math.floor(seconds / 86400);
+  const h = Math.floor((seconds % 86400) / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = Math.floor(seconds % 60);
+  if (d > 0) return `${d}d ${h}h ${m}m`;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
+function timeAgo(ts) {
+  const diff = Math.floor(Date.now() / 1000 - ts);
+  if (diff < 60)    return `${diff}s ago`;
+  if (diff < 3600)  return `${Math.floor(diff/60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
+  return `${Math.floor(diff/86400)}d ago`;
+}
+
+function set(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val ?? '—';
+}
+
+// ── Fetch & render ────────────────────────────────────────────────────────────
+async function fetchJSON(path) {
+  const r = await fetch(path);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+async function refresh() {
+  try {
+    const [health, sysHealth, stats, recent] = await Promise.all([
+      fetchJSON('/api/bot/health'),
+      fetchJSON('/api/bot/system-health'),
+      fetchJSON('/api/bot/stats'),
+      fetchJSON('/api/bot/recent_commands'),
+    ]);
+
+    // ── Status badge ──
+    const badge = document.getElementById('bot-status-badge');
+    if (health.status === 'healthy') {
+      badge.className = 'badge badge-pill bg-success';
+      badge.innerHTML = '<i class="bi bi-circle-fill me-1" style="font-size:.55rem"></i>Online';
+    } else {
+      badge.className = 'badge badge-pill bg-danger';
+      badge.innerHTML = '<i class="bi bi-circle-fill me-1" style="font-size:.55rem"></i>Offline';
+    }
+
+    // ── Uptime + clients ──
+    set('uptime-val', formatUptime(health.bot_uptime));
+    set('web-clients-val', health.connected_clients ?? '—');
+
+    // ── Radio badge ──
+    const radioBadge = document.getElementById('radio-badge');
+    const radioComp  = sysHealth?.components?.meshcore;
+    if (radioComp?.healthy) {
+      radioBadge.className = 'badge badge-pill bg-success';
+      radioBadge.textContent = 'Radio Connected';
+    } else {
+      radioBadge.className = 'badge badge-pill bg-danger';
+      radioBadge.textContent = 'Radio Disconnected';
+    }
+
+    // ── Component list ──
+    const compList = document.getElementById('components-list');
+    if (sysHealth?.components) {
+      compList.innerHTML = Object.entries(sysHealth.components)
+        .filter(([k]) => k !== 'meshcore')
+        .map(([k, v]) => {
+          const icon  = v.healthy ? 'bi-check-circle-fill text-success' : 'bi-x-circle-fill text-danger';
+          const label = k.replace('service_','').replace(/_/g,' ')
+                         .replace(/\b\w/g, c => c.toUpperCase());
+          return `<div class="component-row d-flex justify-content-between">
+            <span>${label}</span>
+            <i class="bi ${icon}"></i>
+          </div>`;
+        }).join('');
+    }
+
+    // ── Activity 24h ──
+    set('nodes-24h',    stats.nodes_24h);
+    set('messages-24h', stats.messages_24h);
+    set('commands-24h', stats.commands_24h);
+    set('adverts-24h',  stats.advertisements_24h);
+
+    // ── Signal ──
+    set('avg-rssi', stats.avg_signal_strength_24h != null ? stats.avg_signal_strength_24h.toFixed(1) : '—');
+    set('avg-snr',  stats.avg_snr_24h  != null ? stats.avg_snr_24h.toFixed(1)  : '—');
+    set('avg-hops', stats.avg_hop_count != null ? stats.avg_hop_count.toFixed(1) : '—');
+    set('max-hops', stats.max_hop_count ?? '—');
+
+    // ── Last Heard ──
+    const tbody = document.getElementById('last-heard-body');
+    const cmds  = recent?.commands?.slice(0, 6) ?? [];
+    if (cmds.length) {
+      tbody.innerHTML = cmds.map(c => `
+        <tr class="last-heard-row">
+          <td class="ps-3 text-muted">${timeAgo(c.timestamp)}</td>
+          <td class="fw-semibold">${c.user ?? '—'}</td>
+          <td><span class="badge bg-secondary">${c.channel ?? 'DM'}</span></td>
+          <td><code>${c.user_input ?? c.command ?? '—'}</code></td>
+        </tr>`).join('');
+    } else {
+      tbody.innerHTML = '<tr><td colspan="4" class="text-muted ps-3">No recent activity</td></tr>';
+    }
+
+    // ── Top Commands ──
+    const topCmds = document.getElementById('top-commands');
+    topCmds.innerHTML = (stats.top_commands ?? []).slice(0,5).map(c =>
+      `<div class="d-flex justify-content-between mb-1">
+        <code>${c.command}</code>
+        <span class="badge bg-secondary">${c.count}</span>
+      </div>`).join('') || '<span class="text-muted">—</span>';
+
+    // ── Top Users ──
+    const topUsrs = document.getElementById('top-users');
+    topUsrs.innerHTML = (stats.top_users ?? []).slice(0,5).map(u =>
+      `<div class="d-flex justify-content-between mb-1">
+        <span class="text-truncate me-1">${u.user}</span>
+        <span class="badge bg-secondary">${u.count}</span>
+      </div>`).join('') || '<span class="text-muted">—</span>';
+
+  } catch (err) {
+    const badge = document.getElementById('bot-status-badge');
+    badge.className = 'badge badge-pill bg-danger';
+    badge.innerHTML = '<i class="bi bi-circle-fill me-1" style="font-size:.55rem"></i>Unreachable';
+    console.error('Dashboard refresh error:', err);
+  }
+}
+
+// ── Theme toggle ─────────────────────────────────────────────────────────────
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const icon = document.querySelector('#theme-toggle i');
+  icon.className = theme === 'dark' ? 'bi bi-moon-stars-fill' : 'bi bi-sun-fill';
+  localStorage.setItem('meshcore-theme', theme);
+}
+
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme');
+  applyTheme(current === 'dark' ? 'light' : 'dark');
+}
+
+// ── Cloudflare: status poll ───────────────────────────────────────────────────
+async function cfPollStatus() {
+  try {
+    const data = await fetchJSON('/api/config/cf/status');
+    if (!data.ok) return;
+
+    const banner = document.getElementById('cf-status-banner');
+    const icon   = document.getElementById('cf-status-icon');
+    const text   = document.getElementById('cf-status-text');
+    const sub    = document.getElementById('cf-status-sub');
+    const badge  = document.getElementById('cf-tab-badge');
+
+    if (data.status === 'running') {
+      banner.className = 'cf-status-banner bg-success bg-opacity-25 mb-4';
+      icon.className   = 'bi bi-circle-fill fs-5 text-success';
+      text.textContent = 'Tunnel is running';
+      sub.textContent  = data.domain ? `Reachable at mesh.${data.domain}` : 'Connected to Cloudflare';
+      badge.textContent = 'Connected'; badge.className = 'badge rounded-pill bg-success ms-2'; badge.style.display = '';
+    } else if (!data.token_set) {
+      banner.className = 'cf-status-banner bg-secondary bg-opacity-25 mb-4';
+      icon.className   = 'bi bi-circle fs-5 text-secondary';
+      text.textContent = 'Not configured';
+      sub.textContent  = 'Enter a tunnel token below to get started.';
+      badge.style.display = 'none';
+    } else {
+      banner.className = 'cf-status-banner bg-warning bg-opacity-25 mb-4';
+      icon.className   = 'bi bi-circle-fill fs-5 text-warning';
+      text.textContent = 'Token saved — tunnel is not running';
+      sub.textContent  = 'Click "Start Tunnel" below to connect.';
+      badge.textContent = 'Stopped'; badge.className = 'badge rounded-pill bg-warning ms-2'; badge.style.display = '';
+    }
+
+    // Populate domain field if set
+    if (data.domain) {
+      const inp = document.getElementById('cf-domain-input');
+      if (!inp.value) inp.value = data.domain;
+      updateHostnameTable();
+    }
+    // Update cfDomain for service links
+    if (data.domain) {
+      cfDomain = data.domain;
+    }
+  } catch(e) { console.error('CF status error:', e); }
+}
+
+// ── Cloudflare: hostname table updater ───────────────────────────────────────
+function updateHostnameTable() {
+  const domain = document.getElementById('cf-domain-input').value.trim() || 'your-domain.com';
+  ['ht-domain-1','ht-domain-2','ht-domain-3'].forEach(id => {
+    document.getElementById(id).textContent = domain;
+  });
+  // Update URL panel
+  document.querySelectorAll('.url-domain').forEach(el => el.textContent = domain);
+  const setLink = (id, sub) => {
+    const a = document.getElementById(id);
+    if (a) { a.href = `https://${sub}.${domain}`; }
+  };
+  setLink('cf-url-dash-link', 'mesh');
+  setLink('cf-url-bot-link',  'bot');
+  setLink('cf-url-term-link', 'term');
+  document.querySelectorAll('.url-text').forEach((el, i) => {
+    const subs = ['mesh','bot','term'];
+    el.innerHTML = `${subs[i]}.<span class="url-domain">${domain}</span>`;
+  });
+  // Keep cfDomain in sync
+  if (domain !== 'your-domain.com') cfDomain = domain;
+}
+
+// ── Cloudflare: token visibility toggle ──────────────────────────────────────
+function toggleTokenVis() {
+  const inp  = document.getElementById('cf-token-input');
+  const icon = document.getElementById('cf-eye-icon');
+  if (inp.type === 'password') {
+    inp.type = 'text'; icon.className = 'bi bi-eye-slash';
+  } else {
+    inp.type = 'password'; icon.className = 'bi bi-eye';
+  }
+}
+
+// ── Cloudflare: save token ────────────────────────────────────────────────────
+async function cfSave() {
+  const token  = document.getElementById('cf-token-input').value.trim();
+  const domain = document.getElementById('cf-domain-input').value.trim();
+  const fb     = document.getElementById('cf-save-feedback');
+  if (!token) { fb.innerHTML = '<span class="text-danger">Please enter a tunnel token.</span>'; return; }
+  fb.innerHTML = '<span class="text-muted"><span class="spinner-border spinner-border-sm me-1"></span>Saving…</span>';
+  try {
+    const res  = await fetch('/api/config/cf/save', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({token, domain}),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      fb.innerHTML = '<span class="text-success"><i class="bi bi-check-circle me-1"></i>Token saved! You can now start the tunnel.</span>';
+      document.getElementById('cf-token-input').value = '';
+      cfPollStatus();
+    } else {
+      fb.innerHTML = `<span class="text-danger">Error: ${data.error}</span>`;
+    }
+  } catch(e) {
+    fb.innerHTML = `<span class="text-danger">Save failed: ${e}</span>`;
+  }
+}
+
+// ── Cloudflare: start tunnel ──────────────────────────────────────────────────
+async function cfStart() {
+  const btn = document.getElementById('cf-start-btn');
+  const fb  = document.getElementById('cf-action-feedback');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Starting…';
+  fb.innerHTML  = '<span class="text-muted small">Pulling image and starting tunnel — this may take up to 30 seconds…</span>';
+  try {
+    const res  = await fetch('/api/config/cf/start', {method:'POST'});
+    const data = await res.json();
+    if (data.ok) {
+      fb.innerHTML = '<span class="text-success"><i class="bi bi-check-circle me-1"></i>Tunnel started! Check status above.</span>';
+      setTimeout(cfPollStatus, 3000);
+    } else {
+      fb.innerHTML = `<span class="text-danger">Error: ${data.error}</span>`;
+    }
+  } catch(e) {
+    fb.innerHTML = `<span class="text-danger">Start failed: ${e}</span>`;
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Start Tunnel';
+  }
+}
+
+// ── Cloudflare: stop tunnel ───────────────────────────────────────────────────
+async function cfStop() {
+  const btn = document.getElementById('cf-stop-btn');
+  const fb  = document.getElementById('cf-action-feedback');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Stopping…';
+  try {
+    const res  = await fetch('/api/config/cf/stop', {method:'POST'});
+    const data = await res.json();
+    if (data.ok) {
+      fb.innerHTML = '<span class="text-warning"><i class="bi bi-stop-fill me-1"></i>Tunnel stopped.</span>';
+      setTimeout(cfPollStatus, 2000);
+    } else {
+      fb.innerHTML = `<span class="text-danger">Error: ${data.error}</span>`;
+    }
+  } catch(e) {
+    fb.innerHTML = `<span class="text-danger">Stop failed: ${e}</span>`;
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-stop-fill me-1"></i>Stop Tunnel';
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+applyTheme(localStorage.getItem('meshcore-theme') || 'dark');
+refresh();
+setInterval(refresh, 30000);
+
+// Load CF config silently on startup (for CF-aware service links)
+fetchJSON('/api/config/cf/status').then(data => {
+  if (data.ok && data.domain) {
+    cfDomain = data.domain;
+    document.getElementById('cf-domain-input').value = data.domain;
+    updateHostnameTable();
+  }
+  // Show tab badge if token is set
+  if (data.token_set) {
+    const badge = document.getElementById('cf-tab-badge');
+    badge.textContent = data.status === 'running' ? 'Connected' : 'Stopped';
+    badge.className   = `badge rounded-pill ${data.status === 'running' ? 'bg-success' : 'bg-warning'} ms-2`;
+    badge.style.display = '';
+  }
+}).catch(() => {});
+
+</script>
+</body>
+</html>
